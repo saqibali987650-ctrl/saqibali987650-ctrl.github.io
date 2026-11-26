@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GenZ Customer Hub
  * Description: On-site order tracking (Cainiao), tracking update emails, email-link login, newsletter subscribers and a customer inbox for GenZ Gadgets Store.
- * Version: 1.8.1
+ * Version: 1.8.2
  * Author: GenZ Gadgets Store
  * Requires Plugins: woocommerce
  * Text Domain: genz-hub
@@ -1351,7 +1351,7 @@ var c=h.querySelector('.hero .stage');if(c&&matchMedia('(pointer:fine)').matches
 		$h .= '<nav class="cty-chips" aria-label="Shop by category">' . $chips . '</nav>' . $rails;
 		if ($guides) $h .= '<section class="cty-sec"><div class="allp-h"><h2>Gift guides for ' . esc_html($c['name']) . '</h2></div><div class="cty-guides">' . $guides . '</div></section>';
 		$h .= '<section class="cty-sec cty-faq" id="cty-faq"><div class="allp-h"><h2>Shipping to ' . esc_html($c['name']) . ': your questions answered</h2></div>' . $faqh . '</section>';
-		$h .= '<section class="cty-about"><strong>About us.</strong> GenZ Gadgets Store started in Nottingham, England, picking practical gadgets and gifts people actually use. Our ' . esc_html($c['adj']) . ' customers get the same range, the same 30-day returns and free tracked shipping, with prices in their own currency. Questions? Use the chat button or our <a href="' . esc_url(home_url('/contact/')) . '">contact page</a>.</section>';
+		$h .= '<section class="cty-about"><strong>About us.</strong> GenZ Gadgets Store started in Nottingham, England, picking practical gadgets and gifts people actually use. Our ' . esc_html($c['adj']) . ' customers get the same range, the same 30-day returns and free tracked shipping, with prices in their own currency. Questions? Use the chat button or our <a href="' . esc_url(home_url('/pages/contact/')) . '">contact page</a>.</section>';
 		$h .= '</div><script type="application/ld+json">' . wp_json_encode(['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $ld]) . '</script>';
 		return $h;
 	}
