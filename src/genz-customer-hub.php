@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GenZ Customer Hub
  * Description: On-site order tracking (Cainiao), tracking update emails, email-link login, newsletter subscribers and a customer inbox for GenZ Gadgets Store.
- * Version: 1.7.8
+ * Version: 1.8.0
  * Author: GenZ Gadgets Store
  * Requires Plugins: woocommerce
  * Text Domain: genz-hub
@@ -34,6 +34,10 @@ final class GenZ_Hub {
 		add_shortcode('genz_track_order', [__CLASS__, 'sc_track']);
 		add_shortcode('genz_subscribe', [__CLASS__, 'sc_subscribe']);
 		add_shortcode('genz_home', [__CLASS__, 'sc_home']);
+		add_shortcode('genz_country', [__CLASS__, 'sc_country']);
+		add_shortcode('gzp', [__CLASS__, 'sc_gzp']);
+		add_action('wp_head', [__CLASS__, 'hreflang'], 2);
+		add_action('wp_footer', [__CLASS__, 'geo_js'], 60);
 		add_filter('render_block', [__CLASS__, 'cat_banner_block'], 10, 2);
 		add_filter('wpseo_title', [__CLASS__, 'cat_seo_title'], 20);
 		add_filter('wpseo_metadesc', [__CLASS__, 'cat_seo_desc'], 20);
@@ -836,6 +840,7 @@ JS;
 		$pub = '__return_true';
 		register_rest_route(self::NS, '/track', ['methods' => 'POST', 'callback' => [__CLASS__, 'r_track'], 'permission_callback' => $pub]);
 		register_rest_route(self::NS, '/more', ['methods' => 'GET', 'callback' => [__CLASS__, 'r_more'], 'permission_callback' => $pub]);
+		register_rest_route(self::NS, '/geo', ['methods' => 'GET', 'callback' => [__CLASS__, 'r_geo'], 'permission_callback' => $pub]);
 		register_rest_route(self::NS, '/subscribe', ['methods' => 'POST', 'callback' => [__CLASS__, 'r_subscribe'], 'permission_callback' => $pub]);
 		register_rest_route(self::NS, '/magic', ['methods' => 'POST', 'callback' => [__CLASS__, 'r_magic'], 'permission_callback' => $pub]);
 		register_rest_route(self::NS, '/chat', [
@@ -1263,6 +1268,119 @@ var c=h.querySelector('.hero .stage');if(c&&matchMedia('(pointer:fine)').matches
 		set_transient('genz_home_html', $html, 30 * MINUTE_IN_SECONDS);
 		return $html;
 	}
+	/* ===================== Country hubs (US / CA / AU) ===================== */
+	static function countries() {
+		return [
+			'us' => ['code' => 'US', 'lang' => 'en-US', 'name' => 'the USA', 'short' => 'USA', 'adj' => 'US', 'cur' => 'US dollars (USD)', 'tag' => 'usa-gift-guides', 'flag' => 'United States',
+				'title' => 'Gadgets & Gift Ideas with Free Shipping to the USA',
+				'lead' => 'Clever gadgets, cozy winter picks and stocking stuffers from GenZ Gadgets, with free tracked shipping to every US state and prices shown in US dollars.',
+				'season' => 'Thanksgiving, Black Friday and Cyber Monday are here, and Christmas is close behind. For the best chance of a Christmas delivery, order by 4 December.',
+				'cats' => [['black-friday-deals', 'Black Friday deals'], ['stocking-fillers', 'Stocking stuffers'], ['gifts-for-him', 'Gifts for him'], ['gifts-for-her', 'Gifts for her'], ['tech-gadgets', 'Tech & gadgets'], ['winter-warmers-cosy-gifts', 'Winter warmers']],
+				'rails' => [['black-friday-deals', 'Black Friday picks'], ['gifts-under-25', 'Gifts under $35'], ['winter-warmers-cosy-gifts', 'Stay warm this winter'], ['plush-toys-big-sale', 'Plush toys – 20% off']]],
+			'ca' => ['code' => 'CA', 'lang' => 'en-CA', 'name' => 'Canada', 'short' => 'Canada', 'adj' => 'Canadian', 'cur' => 'Canadian dollars (CAD)', 'tag' => 'canada-gift-guides', 'flag' => 'Canada',
+				'title' => 'Gadgets & Gift Ideas with Free Shipping to Canada',
+				'lead' => 'Winter-ready gadgets, cosy gifts and stocking stuffers from GenZ Gadgets, with free tracked shipping across Canada and prices shown in Canadian dollars.',
+				'season' => 'Christmas and Boxing Day are coming fast. For the best chance of delivery before Christmas, order by 4 December.',
+				'cats' => [['winter-warmers-cosy-gifts', 'Winter warmers'], ['stocking-fillers', 'Stocking stuffers'], ['gifts-for-him', 'Gifts for him'], ['gifts-for-her', 'Gifts for her'], ['tech-gadgets', 'Tech & gadgets'], ['christmas-gifts', 'Christmas gifts']],
+				'rails' => [['winter-warmers-cosy-gifts', 'Built for Canadian winters'], ['christmas-gifts', 'Christmas gift shop'], ['gifts-under-25', 'Gifts under $50'], ['plush-toys-big-sale', 'Plush toys – 20% off']]],
+			'au' => ['code' => 'AU', 'lang' => 'en-AU', 'name' => 'Australia', 'short' => 'Australia', 'adj' => 'Australian', 'cur' => 'Australian dollars (AUD)', 'tag' => 'australia-gift-guides', 'flag' => 'Australia',
+				'title' => 'Gadgets & Gift Ideas with Free Shipping to Australia',
+				'lead' => 'Summer-ready gadgets, Kris Kringle gifts and stocking fillers from GenZ Gadgets, with free tracked shipping Australia-wide and prices shown in Australian dollars.',
+				'season' => 'Christmas in summer means beach days, road trips and Boxing Day. For the best chance of delivery before Christmas, order by 4 December.',
+				'cats' => [['stocking-fillers', 'Stocking fillers'], ['gifts-for-him', 'Gifts for him'], ['gifts-for-her', 'Gifts for her'], ['tech-gadgets', 'Tech & gadgets'], ['home-kitchen', 'Home & kitchen'], ['christmas-gifts', 'Christmas gifts']],
+				'rails' => [['christmas-gifts', 'Christmas gift shop'], ['gifts-under-25', 'Kris Kringle gifts under $50'], ['home-kitchen', 'Kitchen & summer entertaining'], ['plush-toys-big-sale', 'Plush toys – 20% off']]],
+		];
+	}
+	static function prod_arr($p) {
+		if (!$p || !$p->get_image_id()) return null;
+		$reg = $p->is_type('variable') ? (float) $p->get_variation_regular_price('min', true) : (float) $p->get_regular_price(); $now = (float) wc_get_price_to_display($p); $sale = $p->is_on_sale() && $reg > $now;
+		return ['id' => $p->get_id(), 'n' => $p->get_name(), 'u' => get_permalink($p->get_id()),
+			'img' => wp_get_attachment_image_url($p->get_image_id(), 'woocommerce_thumbnail') ?: wp_get_attachment_image_url($p->get_image_id(), 'medium'),
+			'now' => wc_price($now), 'was' => $sale ? wc_price($reg) : '', 'off' => $sale ? (int) round(100 - $now / $reg * 100) : 0,
+			'rt' => (float) $p->get_average_rating(), 'rc' => (int) $p->get_review_count(),
+			'cart' => $p->is_type('simple') ? add_query_arg('add-to-cart', $p->get_id(), home_url('/')) : get_permalink($p->get_id()),
+			'buy' => $p->is_type('simple') ? add_query_arg('add-to-cart', $p->get_id(), wc_get_checkout_url()) : get_permalink($p->get_id())];
+	}
+	/* [gzp ids="1,2,3"] – live product cards (price follows the visitor's currency). */
+	static function sc_gzp($a) {
+		$a = shortcode_atts(['ids' => ''], $a);
+		$h = '';
+		foreach (array_filter(array_map('intval', explode(',', $a['ids']))) as $id) {
+			$p = wc_get_product($id);
+			if (!$p || $p->get_status() !== 'publish') continue;
+			$d = self::prod_arr($p); if ($d) $h .= self::card_html($d);
+		}
+		if (!$h) return '';
+		return '<style>' . self::home_css() . '.gx.gzp{margin:18px 0 26px}.gx.gzp .grid4{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}</style><div class="gx gzp not-prose"><div class="grid4">' . $h . '</div></div>';
+	}
+	static function hub_url($k) { $pg = get_page_by_path($k); return $pg ? get_permalink($pg) : ''; }
+	static function sc_country($a) {
+		$a = shortcode_atts(['c' => 'us'], $a);
+		$all = self::countries(); $k = isset($all[$a['c']]) ? $a['c'] : 'us'; $c = $all[$k];
+		$used = []; $rails = '';
+		foreach ($c['rails'] as $r) {
+			$ps = [];
+			foreach (self::cat_products($r[0], 30) as $cp) { if (isset($used[$cp['id']])) continue; $ps[] = $cp; if (count($ps) >= 8) break; }
+			if (count($ps) < 4) continue;
+			foreach ($ps as $cp) $used[$cp['id']] = 1;
+			$rails .= '<section class="cty-sec"><div class="allp-h"><h2>' . esc_html($r[1]) . '</h2><a href="' . esc_url(self::term_url($r[0])) . '">See all →</a></div><div class="grid4">';
+			foreach ($ps as $p) $rails .= self::card_html($p);
+			$rails .= '</div></section>';
+		}
+		$chips = ''; foreach ($c['cats'] as $ct) $chips .= '<a href="' . esc_url(self::term_url($ct[0])) . '">' . esc_html($ct[1]) . '</a>';
+		$posts = get_posts(['post_type' => 'post', 'post_status' => 'publish', 'numberposts' => 6, 'tag' => $c['tag']]);
+		$guides = '';
+		foreach ($posts as $po) {
+			$img = get_the_post_thumbnail_url($po, 'medium_large');
+			$guides .= '<a class="cty-g" href="' . esc_url(get_permalink($po)) . '">' . ($img ? '<img src="' . esc_url($img) . '" alt="" loading="lazy">' : '') . '<span><small>GUIDE</small><b>' . esc_html(get_the_title($po)) . '</b></span></a>';
+		}
+		$faq = [
+			['Do you ship to ' . $c['name'] . '?', 'Yes. Every order ships free to ' . $c['name'] . ' with tracking, with no minimum spend.'],
+			['How long does delivery to ' . $c['name'] . ' take?', 'Most orders arrive in 7–15 working days. You get a tracking link by email as soon as your order ships, and you can follow it on our Track Order page.'],
+			['Which currency will I pay in?', 'Prices are shown and charged in ' . $c['cur'] . ' when you shop from ' . $c['name'] . '. You pay securely by card, Apple Pay, Google Pay or PayPal.'],
+			['Are import duties or taxes included?', 'Our prices do not include any import duties or local taxes your customs service may charge. Rules change from country to country, so check your local customs rules if you are unsure.'],
+			['Can I return an item?', 'Yes. Contact us within 30 days of delivery and our team will help you arrange a return, exchange or refund.'],
+			['Who is GenZ Gadgets?', 'GenZ Gadgets Store is an independent online gadget and gift shop founded in Nottingham, England. We now deliver to customers in the UK, the USA, Canada and Australia.'],
+		];
+		$faqh = ''; $ld = [];
+		foreach ($faq as $f) { $faqh .= '<details><summary>' . esc_html($f[0]) . '</summary><p>' . esc_html($f[1]) . '</p></details>'; $ld[] = ['@type' => 'Question', 'name' => $f[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f[1]]]; }
+		$css = '.gx-country{margin-top:4px}.cty-hero{border-radius:26px;padding:38px 40px;background:linear-gradient(120deg,#2A1840,#5B2A86 60%,#7B45B5);color:#fff;position:relative;overflow:hidden;box-shadow:0 24px 50px -28px rgba(30,26,36,.55)}.cty-hero small{font:700 12px/1 "Plus Jakarta Sans",sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#F1D9A7}.cty-hero p.l{font-size:18px;max-width:720px;margin:12px 0 10px;color:#fff;opacity:.95}.cty-hero p.s{margin:0 0 18px;color:#F1D9A7;max-width:720px}.cty-hero .b{display:inline-flex;gap:10px;flex-wrap:wrap}.cty-hero .b a{background:#fff;color:#2A1840;font-weight:700;padding:12px 20px;border-radius:999px;text-decoration:none}.cty-hero .b a+a{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6)}.cty-chips{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 6px}.cty-chips a{border:1px solid #E3DAF0;background:#fff;border-radius:999px;padding:9px 16px;font-weight:600;color:#3A1660;text-decoration:none}.cty-chips a:hover{background:#F4EEFB}.cty-sec{margin:38px 0}.cty-sec .allp-h a{font-weight:700;color:#5B2A86}.cty-guides{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.cty-g{display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 10px 30px -18px rgba(30,26,36,.35);text-decoration:none;color:#1E1A24}.cty-g img{width:100%;aspect-ratio:16/10;object-fit:cover}.cty-g span{padding:14px 16px}.cty-g small{color:#B07A1E;font-weight:800;letter-spacing:.12em;font-size:11px}.cty-g b{display:block;margin-top:4px;line-height:1.35}.cty-faq details{background:#fff;border:1px solid #EEE7F6;border-radius:14px;padding:14px 18px;margin:0 0 10px}.cty-faq summary{font-weight:700;cursor:pointer}.cty-faq p{margin:10px 0 0;color:#5E566A}.cty-about{background:#FBF8FE;border-radius:20px;padding:24px 26px;color:#5E566A}@media(max-width:900px){.cty-guides{grid-template-columns:1fr}.cty-hero{padding:26px 22px}.cty-hero p.l{font-size:16px}}';
+		$h = '<style>' . self::home_css() . $css . '</style><div class="gx gx-home gx-country">';
+		$h .= '<section class="cty-hero"><small>GenZ Gadgets · ' . esc_html($c['flag']) . '</small><p class="l">' . esc_html($c['lead']) . '</p><p class="s">' . esc_html($c['season']) . '</p><span class="b"><a href="' . esc_url(home_url('/shop/')) . '">Shop all gadgets</a><a href="#cty-faq">Delivery &amp; returns</a></span></section>';
+		$h .= '<section class="trust"><div><b>Free shipping to ' . esc_html($c['short']) . '</b>Every order, no minimum</div><div><b>Prices in ' . esc_html(strtok($c['cur'], ' ')) . ' dollars</b>Secure checkout, no surprises</div><div><b>Tracked delivery</b>Usually 7–15 working days</div><div><b>30-day returns</b>Friendly email support</div></section>';
+		$h .= '<nav class="cty-chips" aria-label="Shop by category">' . $chips . '</nav>' . $rails;
+		if ($guides) $h .= '<section class="cty-sec"><div class="allp-h"><h2>Gift guides for ' . esc_html($c['name']) . '</h2></div><div class="cty-guides">' . $guides . '</div></section>';
+		$h .= '<section class="cty-sec cty-faq" id="cty-faq"><div class="allp-h"><h2>Shipping to ' . esc_html($c['name']) . ': your questions answered</h2></div>' . $faqh . '</section>';
+		$h .= '<section class="cty-about"><strong>About us.</strong> GenZ Gadgets Store started in Nottingham, England, picking practical gadgets and gifts people actually use. Our ' . esc_html($c['adj']) . ' customers get the same range, the same 30-day returns and free tracked shipping, with prices in their own currency. Questions? Use the chat button or our <a href="' . esc_url(home_url('/contact/')) . '">contact page</a>.</section>';
+		$h .= '</div><script type="application/ld+json">' . wp_json_encode(['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $ld]) . '</script>';
+		return $h;
+	}
+	/* hreflang between the UK homepage and the country hubs. */
+	static function hreflang() {
+		if (!is_front_page() && !is_page(array_keys(self::countries()))) return;
+		echo '<link rel="alternate" hreflang="en-GB" href="' . esc_url(home_url('/')) . '">' . "\n";
+		foreach (self::countries() as $k => $c) { $u = self::hub_url($k); if ($u) echo '<link rel="alternate" hreflang="' . esc_attr($c['lang']) . '" href="' . esc_url($u) . '">' . "\n"; }
+		echo '<link rel="alternate" hreflang="x-default" href="' . esc_url(home_url('/')) . '">' . "\n";
+	}
+	/* Visitor country for delivery wording (never cached). */
+	static function r_geo() {
+		do_action('litespeed_control_set_nocache', 'genz geo');
+		$g = class_exists('WC_Geolocation') ? WC_Geolocation::geolocate_ip('', true, true) : [];
+		$res = new WP_REST_Response(['c' => strtoupper($g['country'] ?? '')]);
+		$res->header('Cache-Control', 'no-store, private');
+		return $res;
+	}
+	static function geo_js() {
+		if (is_admin()) return; ?>
+<script>(function(){var M={US:['the USA','USA','US'],CA:['Canada','Canada','Canadian'],AU:['Australia','Australia','Australian']};
+function run(c){var m=M[c];if(!m)return;var R=[[/Free UK delivery/g,'Free delivery to '+m[0]],[/free UK delivery/g,'free delivery to '+m[0]],[/FREE UK DELIVERY/g,'FREE DELIVERY TO '+m[0].toUpperCase()],[/Free UK shipping/gi,'Free shipping to '+m[0]],[/delivered free across the UK/g,'delivered free to '+m[0]],[/Packed in Nottingham/g,'Tracked to your door'],[/Live tracking and UK support/g,'Live tracking and email support'],[/across the UK/g,'to '+m[0]]];
+var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null),n,L=[];while(n=w.nextNode()){if(/UK|Nottingham/.test(n.nodeValue)&&!n.parentNode.closest('script,style,textarea,input,.no-geo'))L.push(n);}
+L.forEach(function(t){var v=t.nodeValue;R.forEach(function(r){v=v.replace(r[0],r[1]);});if(v!==t.nodeValue)t.nodeValue=v;});}
+var c=null;try{c=sessionStorage.getItem('gz_geo');}catch(e){}
+function go(){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){run(c);});else run(c);}
+if(c!==null){go();return;}
+fetch('<?php echo esc_url_raw(rest_url(self::NS . '/geo')); ?>',{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json();}).then(function(d){c=d.c||'';try{sessionStorage.setItem('gz_geo',c);}catch(e){}go();}).catch(function(){});})();</script>
+<?php }
 	static function home_css() {
 		return <<<'CSS'
 .gx .allp{margin:46px 0 20px}.gx .allp-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:18px}.gx .allp-h h2{margin:0;font:700 clamp(26px,3vw,38px)/1.1 'Playfair Display',Georgia,serif;color:#2A1840}.gx .allp-c{color:#7a6c90;font-weight:600}.gx .allp-more{text-align:center;margin-top:26px}.gx .allp-more .gz-more{font:800 15px/1 'Plus Jakarta Sans',sans-serif;padding:16px 38px;border-radius:999px;border:0;cursor:pointer;color:#fff;background:linear-gradient(180deg,#7B45B5,#5B2A86);box-shadow:0 14px 30px rgba(91,42,134,.3)}.gx .allp-more .gz-more:disabled{opacity:.6}
