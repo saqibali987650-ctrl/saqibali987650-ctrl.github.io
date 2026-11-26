@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GenZ Customer Hub
  * Description: On-site order tracking (Cainiao), tracking update emails, email-link login, newsletter subscribers and a customer inbox for GenZ Gadgets Store.
- * Version: 1.7.6
+ * Version: 1.7.7
  * Author: GenZ Gadgets Store
  * Requires Plugins: woocommerce
  * Text Domain: genz-hub
@@ -1048,7 +1048,7 @@ try{history.replaceState(null,'',location.href);}catch(e){}
 		$out = [];
 		foreach (wc_get_products($args) as $p) {
 			if (!$p->get_image_id()) continue;
-			$reg = (float) $p->get_regular_price(); $now = (float) wc_get_price_to_display($p);
+			$reg = $p->is_type('variable') ? (float) $p->get_variation_regular_price('min', true) : (float) $p->get_regular_price(); $now = (float) wc_get_price_to_display($p);
 			$out[] = ['id' => $p->get_id(), 'n' => $p->get_name(), 'u' => get_permalink($p->get_id()),
 				'img' => wp_get_attachment_image_url($p->get_image_id(), 'woocommerce_thumbnail') ?: wp_get_attachment_image_url($p->get_image_id(), 'medium'),
 				'big' => wp_get_attachment_image_url($p->get_image_id(), 'woocommerce_single'),
@@ -1065,7 +1065,7 @@ try{history.replaceState(null,'',location.href);}catch(e){}
 		$h = '';
 		foreach ($r->products as $p) {
 			if (!$p->get_image_id()) continue;
-			$reg = (float) $p->get_regular_price(); $now = (float) wc_get_price_to_display($p); $sale = $p->is_on_sale() && $reg > $now;
+			$reg = $p->is_type('variable') ? (float) $p->get_variation_regular_price('min', true) : (float) $p->get_regular_price(); $now = (float) wc_get_price_to_display($p); $sale = $p->is_on_sale() && $reg > $now;
 			$h .= self::card_html(['id' => $p->get_id(), 'n' => $p->get_name(), 'u' => get_permalink($p->get_id()),
 				'img' => wp_get_attachment_image_url($p->get_image_id(), 'woocommerce_thumbnail') ?: wp_get_attachment_image_url($p->get_image_id(), 'medium'),
 				'now' => wc_price($now), 'was' => $sale ? wc_price($reg) : '', 'off' => $sale ? (int) round(100 - $now / $reg * 100) : 0,
@@ -1439,7 +1439,7 @@ CSS;
 		$out = [];
 		foreach (wc_get_products($args) as $p) {
 			if (!$p->get_image_id()) continue;
-			$reg = (float) $p->get_regular_price(); $now = (float) wc_get_price_to_display($p);
+			$reg = $p->is_type('variable') ? (float) $p->get_variation_regular_price('min', true) : (float) $p->get_regular_price(); $now = (float) wc_get_price_to_display($p);
 			$out[] = [
 				'id' => $p->get_id(), 'n' => $p->get_name(), 'u' => get_permalink($p->get_id()),
 				'img' => wp_get_attachment_image_url($p->get_image_id(), 'woocommerce_single') ?: wp_get_attachment_image_url($p->get_image_id(), 'large'),
