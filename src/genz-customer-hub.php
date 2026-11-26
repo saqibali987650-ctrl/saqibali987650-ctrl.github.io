@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GenZ Customer Hub
  * Description: On-site order tracking (Cainiao), tracking update emails, email-link login, newsletter subscribers and a customer inbox for GenZ Gadgets Store.
- * Version: 1.8.3
+ * Version: 1.8.4
  * Author: GenZ Gadgets Store
  * Requires Plugins: woocommerce
  * Text Domain: genz-hub
@@ -1373,7 +1373,7 @@ var c=h.querySelector('.hero .stage');if(c&&matchMedia('(pointer:fine)').matches
 	static function geo_js() {
 		if (is_admin()) return; ?>
 <script>(function(){var M={US:['the USA','USA','US'],CA:['Canada','Canada','Canadian'],AU:['Australia','Australia','Australian']};
-function run(c){var m=M[c];if(!m)return;var R=[[/FREE UK DELIVERY/g,'FREE DELIVERY TO '+m[0].toUpperCase()],[/Free UK delivery/gi,'Free delivery to '+m[0]],[/free UK delivery/g,'free delivery to '+m[0]],[/dispatched from Nottingham/gi,'shipped with tracking'],[/Free UK shipping/gi,'Free shipping to '+m[0]],[/delivered free across the UK/g,'delivered free to '+m[0]],[/Packed in Nottingham/g,'Tracked to your door'],[/Live tracking and UK support/g,'Live tracking and email support'],[/across the UK/g,'to '+m[0]]];
+function run(c){var m=M[c];if(!m)return;var R=[[/FREE UK DELIVERY/g,'FREE DELIVERY TO '+m[0].toUpperCase()],[/Free UK delivery/gi,'Free delivery to '+m[0]],[/free UK delivery/g,'free delivery to '+m[0]],[/dispatched from Nottingham/gi,'shipped with tracking'],[/Free UK shipping/gi,'Free shipping to '+m[0]],[/delivered free across the UK/g,'delivered free to '+m[0]],[/Packed in Nottingham/g,'Tracked to your door'],[/Live tracking and UK support/g,'Live tracking and email support'],[/across the UK/g,'to '+m[0]],[/UK delivery/g,'delivery to '+m[0]]];
 var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null),n,L=[];while(n=w.nextNode()){if(/UK|Nottingham/.test(n.nodeValue)&&!n.parentNode.closest('script,style,textarea,input,.no-geo'))L.push(n);}
 L.forEach(function(t){var v=t.nodeValue;R.forEach(function(r){v=v.replace(r[0],r[1]);});if(v!==t.nodeValue)t.nodeValue=v;});}
 var c=null;try{c=sessionStorage.getItem('gz_geo');}catch(e){}
