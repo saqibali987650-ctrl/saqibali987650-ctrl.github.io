@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GenZ Customer Hub
  * Description: On-site order tracking (Cainiao), tracking update emails, email-link login, newsletter subscribers and a customer inbox for GenZ Gadgets Store.
- * Version: 1.8.0
+ * Version: 1.8.1
  * Author: GenZ Gadgets Store
  * Requires Plugins: woocommerce
  * Text Domain: genz-hub
@@ -1311,7 +1311,7 @@ var c=h.querySelector('.hero .stage');if(c&&matchMedia('(pointer:fine)').matches
 			$d = self::prod_arr($p); if ($d) $h .= self::card_html($d);
 		}
 		if (!$h) return '';
-		return '<style>' . self::home_css() . '.gx.gzp{margin:18px 0 26px}.gx.gzp .grid4{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}</style><div class="gx gzp not-prose"><div class="grid4">' . $h . '</div></div>';
+		return '<style>' . self::home_css() . '.gx.gzp{margin:18px 0 26px}.gx.gzp .grid4{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}</style><div class="gx gzp not-prose"><div class="grid4">' . $h . '</div></div>';
 	}
 	static function hub_url($k) { $pg = get_page_by_path($k); return $pg ? get_permalink($pg) : ''; }
 	static function sc_country($a) {
