@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GenZ Customer Hub
  * Description: On-site order tracking (Cainiao), tracking update emails, email-link login, newsletter subscribers and a customer inbox for GenZ Gadgets Store.
- * Version: 1.7.4
+ * Version: 1.7.5
  * Author: GenZ Gadgets Store
  * Requires Plugins: woocommerce
  * Text Domain: genz-hub
@@ -835,6 +835,7 @@ JS;
 	static function routes() {
 		$pub = '__return_true';
 		register_rest_route(self::NS, '/track', ['methods' => 'POST', 'callback' => [__CLASS__, 'r_track'], 'permission_callback' => $pub]);
+		register_rest_route(self::NS, '/more', ['methods' => 'GET', 'callback' => [__CLASS__, 'r_more'], 'permission_callback' => $pub]);
 		register_rest_route(self::NS, '/subscribe', ['methods' => 'POST', 'callback' => [__CLASS__, 'r_subscribe'], 'permission_callback' => $pub]);
 		register_rest_route(self::NS, '/magic', ['methods' => 'POST', 'callback' => [__CLASS__, 'r_magic'], 'permission_callback' => $pub]);
 		register_rest_route(self::NS, '/chat', [
@@ -1059,6 +1060,27 @@ try{history.replaceState(null,'',location.href);}catch(e){}
 		}
 		return $out;
 	}
+	static function all_products($page = 1, $per = 12) {
+		$r = wc_get_products(['status' => 'publish', 'limit' => $per, 'page' => max(1, (int) $page), 'paginate' => true, 'visibility' => 'catalog', 'orderby' => 'date', 'order' => 'DESC']);
+		$h = '';
+		foreach ($r->products as $p) {
+			if (!$p->get_image_id()) continue;
+			$reg = (float) $p->get_regular_price(); $now = (float) wc_get_price_to_display($p); $sale = $p->is_on_sale() && $reg > $now;
+			$h .= self::card_html(['id' => $p->get_id(), 'n' => $p->get_name(), 'u' => get_permalink($p->get_id()),
+				'img' => wp_get_attachment_image_url($p->get_image_id(), 'woocommerce_thumbnail') ?: wp_get_attachment_image_url($p->get_image_id(), 'medium'),
+				'now' => wc_price($now), 'was' => $sale ? wc_price($reg) : '', 'off' => $sale ? (int) round(100 - $now / $reg * 100) : 0,
+				'rt' => (float) $p->get_average_rating(), 'rc' => (int) $p->get_review_count(),
+				'cart' => $p->is_type('simple') ? add_query_arg('add-to-cart', $p->get_id(), home_url('/')) : get_permalink($p->get_id()),
+				'buy' => $p->is_type('simple') ? add_query_arg('add-to-cart', $p->get_id(), wc_get_checkout_url()) : get_permalink($p->get_id())]);
+		}
+		return ['html' => $h, 'pages' => (int) $r->max_num_pages, 'total' => (int) $r->total];
+	}
+	static function r_more(WP_REST_Request $r) {
+		$d = self::all_products((int) $r->get_param('page'), 12);
+		$res = new WP_REST_Response($d);
+		$res->header('Cache-Control', 'public, max-age=600');
+		return $res;
+	}
 	static function fan_html($ps, $cls = 'fan') {
 		$h = '<span class="' . $cls . '" aria-hidden="true">';
 		foreach (array_slice($ps, 0, 3) as $i => $p) $h .= '<img class="f' . $i . '" src="' . esc_url($p['img']) . '" alt="" loading="lazy">';
@@ -1202,6 +1224,7 @@ if ($top_off) echo '<div class="seal"><small>UP TO</small><span>' . (int) $top_o
 			['winter-warmers-cosy-gifts', 'Winter warmers', 'Heated gilets, slippers and hand warmers for UK winters.', 'linear-gradient(135deg,#7A3B12,#3A1606)', '#F8D6B5', 'STAY WARM'],
 			['new-year-sale', 'New Year Sale', 'Get organised, get fit, travel lighter. Extra 20% off 2+ items with BUNDLE20.', 'linear-gradient(135deg,#C89B4E,#8A6420)', '#1A1206', 'NEW YEAR'],
 			['clearance-sale', 'Clearance', 'Final stock at 30% off and more. When it is gone, it is gone.', 'linear-gradient(135deg,#6E1A28,#2B070E)', '#FFC2CB', 'CLEARANCE'],
+			['plush-toys', 'Plush toys', 'Soft, cuddly gifts for all ages. Now 20% off for Christmas.', 'linear-gradient(135deg,#B04A7A,#4E1638)', '#FFD3E6', 'PLUSH TOYS · 20% OFF'],
 		];
 		foreach ($rails as $r) {
 			$ps = self::cat_products($r[0], 12);
@@ -1213,8 +1236,11 @@ if ($top_off) echo '<div class="seal"><small>UP TO</small><span>' . (int) $top_o
 		}
 		?>
 <section class="trust rv"><div><b>Free UK delivery</b>Every order, no minimum</div><div><b>30-day returns</b>Free and easy</div><div><b>Gift-ready</b>Packed in Nottingham</div><div><b>Track &amp; chat</b>Live tracking and UK support</div></section>
+<?php $ap = self::all_products(1, 12); ?>
+<section class="allp rv" data-pages="<?php echo (int) $ap['pages']; ?>" data-api="<?php echo esc_url(rest_url(self::NS . '/more')); ?>"><div class="allp-h"><h2>Shop all products</h2><span class="allp-c"><?php echo (int) $ap['total']; ?> products</span></div><div class="grid4 allp-g"><?php echo $ap['html']; // phpcs:ignore ?></div><div class="allp-more"><?php if ($ap['pages'] > 1) : ?><button type="button" class="gz-more">View more products</button><?php endif; ?></div></section>
 </div>
-<script>(function(){var t=document.querySelector('.gx-home .cd .t');if(!t)return;var end=+t.getAttribute('data-end')*1000;function u(){var d=Math.max(0,end-Date.now());var s=Math.floor(d/1000);var v={d:Math.floor(s/86400),h:Math.floor(s%86400/3600),m:Math.floor(s%3600/60),s:s%60};for(var k in v){var e=t.querySelector('[data-u='+k+']');if(e)e.textContent=String(v[k]).padStart(2,'0');}}u();setInterval(u,1000);})();
+<script>(function(){var w=document.querySelector('.gx-home .allp');if(!w)return;var b=w.querySelector('.gz-more');if(!b)return;var pg=1,max=+w.dataset.pages,g=w.querySelector('.allp-g');b.onclick=function(){b.disabled=true;b.textContent='Loading…';fetch(w.dataset.api+'?page='+(pg+1)).then(function(r){return r.json();}).then(function(d){pg++;g.insertAdjacentHTML('beforeend',d.html||'');if(pg>=max){b.remove();}else{b.disabled=false;b.textContent='View more products';}}).catch(function(){b.disabled=false;b.textContent='View more products';});};})();
+(function(){var t=document.querySelector('.gx-home .cd .t');if(!t)return;var end=+t.getAttribute('data-end')*1000;function u(){var d=Math.max(0,end-Date.now());var s=Math.floor(d/1000);var v={d:Math.floor(s/86400),h:Math.floor(s%86400/3600),m:Math.floor(s%3600/60),s:s%60};for(var k in v){var e=t.querySelector('[data-u='+k+']');if(e)e.textContent=String(v[k]).padStart(2,'0');}}u();setInterval(u,1000);})();
 (function(){var s=document.querySelector('.gx-home .slider');if(!s)return;var t=s.querySelector('.sl-track'),sl=t.children,d=s.querySelectorAll('.sl-dots button'),i=0,n=sl.length,tm;
 function go(k){i=(k+n)%n;t.style.transform='translateX(-'+(i*100)+'%)';d.forEach(function(b,j){b.classList.toggle('on',j===i);});for(var j=0;j<n;j++){sl[j].setAttribute('aria-hidden',j===i?'false':'true');sl[j].tabIndex=j===i?0:-1;}}
 function auto(){clearInterval(tm);tm=setInterval(function(){go(i+1);},5000);}
@@ -1232,6 +1258,7 @@ var c=h.querySelector('.hero .stage');if(c&&matchMedia('(pointer:fine)').matches
 	}
 	static function home_css() {
 		return <<<'CSS'
+.gx .allp{margin:46px 0 20px}.gx .allp-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:18px}.gx .allp-h h2{margin:0;font:700 clamp(26px,3vw,38px)/1.1 'Playfair Display',Georgia,serif;color:#2A1840}.gx .allp-c{color:#7a6c90;font-weight:600}.gx .allp-more{text-align:center;margin-top:26px}.gx .allp-more .gz-more{font:800 15px/1 'Plus Jakarta Sans',sans-serif;padding:16px 38px;border-radius:999px;border:0;cursor:pointer;color:#fff;background:linear-gradient(180deg,#7B45B5,#5B2A86);box-shadow:0 14px 30px rgba(91,42,134,.3)}.gx .allp-more .gz-more:disabled{opacity:.6}
 .gx{--ink:#1E1A24;--mut:#5E566A;--plum:#5B2A86;--plum2:#7B45B5;--gold2:#F1D9A7;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--ink)}
 .gx-home{width:min(1320px,calc(100vw - 32px))!important;max-width:none!important;margin-left:calc(50% - min(660px,calc(50vw - 16px)))!important;margin-right:0!important}
 .gx *{box-sizing:border-box}.gx a{text-decoration:none!important}.gx .mut{color:var(--mut)}
