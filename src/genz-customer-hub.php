@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GenZ Customer Hub
  * Description: On-site order tracking (Cainiao), tracking update emails, email-link login, newsletter subscribers and a customer inbox for GenZ Gadgets Store.
- * Version: 1.7.5
+ * Version: 1.7.6
  * Author: GenZ Gadgets Store
  * Requires Plugins: woocommerce
  * Text Domain: genz-hub
@@ -1224,7 +1224,7 @@ if ($top_off) echo '<div class="seal"><small>UP TO</small><span>' . (int) $top_o
 			['winter-warmers-cosy-gifts', 'Winter warmers', 'Heated gilets, slippers and hand warmers for UK winters.', 'linear-gradient(135deg,#7A3B12,#3A1606)', '#F8D6B5', 'STAY WARM'],
 			['new-year-sale', 'New Year Sale', 'Get organised, get fit, travel lighter. Extra 20% off 2+ items with BUNDLE20.', 'linear-gradient(135deg,#C89B4E,#8A6420)', '#1A1206', 'NEW YEAR'],
 			['clearance-sale', 'Clearance', 'Final stock at 30% off and more. When it is gone, it is gone.', 'linear-gradient(135deg,#6E1A28,#2B070E)', '#FFC2CB', 'CLEARANCE'],
-			['plush-toys', 'Plush toys', 'Soft, cuddly gifts for all ages. Now 20% off for Christmas.', 'linear-gradient(135deg,#B04A7A,#4E1638)', '#FFD3E6', 'PLUSH TOYS · 20% OFF'],
+			['plush-toys-big-sale', 'Plush toys', 'Soft, cuddly gifts for all ages. Now 20% off for Christmas.', 'linear-gradient(135deg,#B04A7A,#4E1638)', '#FFD3E6', 'PLUSH TOYS · 20% OFF'],
 		];
 		foreach ($rails as $r) {
 			$ps = self::cat_products($r[0], 12);
