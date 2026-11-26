@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GenZ Customer Hub
  * Description: On-site order tracking (Cainiao), tracking update emails, email-link login, newsletter subscribers and a customer inbox for GenZ Gadgets Store.
- * Version: 1.7.7
+ * Version: 1.7.8
  * Author: GenZ Gadgets Store
  * Requires Plugins: woocommerce
  * Text Domain: genz-hub
@@ -1061,7 +1061,7 @@ try{history.replaceState(null,'',location.href);}catch(e){}
 		return $out;
 	}
 	static function all_products($page = 1, $per = 12) {
-		$r = wc_get_products(['status' => 'publish', 'limit' => $per, 'page' => max(1, (int) $page), 'paginate' => true, 'visibility' => 'catalog', 'orderby' => 'date', 'order' => 'DESC']);
+		$r = wc_get_products(['status' => 'publish', 'limit' => $per, 'page' => max(1, (int) $page), 'paginate' => true, 'visibility' => 'catalog', 'orderby' => ['date' => 'DESC', 'ID' => 'DESC']]);
 		$h = '';
 		foreach ($r->products as $p) {
 			if (!$p->get_image_id()) continue;
@@ -1226,9 +1226,16 @@ if ($top_off) echo '<div class="seal"><small>UP TO</small><span>' . (int) $top_o
 			['clearance-sale', 'Clearance', 'Final stock at 30% off and more. When it is gone, it is gone.', 'linear-gradient(135deg,#6E1A28,#2B070E)', '#FFC2CB', 'CLEARANCE'],
 			['plush-toys-big-sale', 'Plush toys', 'Soft, cuddly gifts for all ages. Now 20% off for Christmas.', 'linear-gradient(135deg,#B04A7A,#4E1638)', '#FFD3E6', 'PLUSH TOYS · 20% OFF'],
 		];
+		$gz_used = [];
 		foreach ($rails as $r) {
-			$ps = self::cat_products($r[0], 12);
-			if (count($ps) < 2) continue;
+			$ps = [];
+			foreach (self::cat_products($r[0], 40) as $cp) {
+				if (isset($gz_used[$cp['id']])) continue;
+				if ($r[0] === 'plush-toys-big-sale' && !preg_match('/plush|teddy|cuddl|stuffed|soft toy|puppet/i', $cp['n'])) continue;
+				$ps[] = $cp; if (count($ps) >= 12) break;
+			}
+			if (count($ps) < 4) continue;
+			foreach ($ps as $cp) $gz_used[$cp['id']] = 1;
 			$mos = '<span class="mos" aria-hidden="true">'; foreach (array_slice($ps, 0, 4) as $p) $mos .= '<img src="' . esc_url($p['img']) . '" alt="" loading="lazy">'; $mos .= '</span>';
 			echo '<section class="rail rv"><a class="railhead" href="' . esc_url(self::term_url($r[0])) . '" style="background:' . esc_attr($r[3]) . '">' . $mos . '<span class="rh-t"><small style="color:' . esc_attr($r[4]) . '">' . esc_html($r[5]) . '</small><strong>' . wp_kses_post($r[1]) . '</strong><span>' . esc_html($r[2]) . '</span><em>Shop the collection →</em></span></a><div class="swipe"><button class="sw sw-l" type="button" aria-label="Previous">‹</button><div class="track">';
 			foreach ($ps as $p) echo self::card_html($p); // phpcs:ignore
