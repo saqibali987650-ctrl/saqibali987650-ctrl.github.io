@@ -1,0 +1,124 @@
+	/* ===================== Social Media Manager ===================== */
+	static function social_default_accounts() {
+		return [
+			['id' => 'instagram', 'name' => 'Instagram', 'handle' => '@gabeljoy7', 'color' => '#E1306C', 'links' => [
+				['Open profile', 'https://www.instagram.com/gabeljoy7/'], ['New post', 'https://www.instagram.com/'], ['Messages', 'https://www.instagram.com/direct/inbox/'], ['Edit profile', 'https://www.instagram.com/accounts/edit/'], ['Insights', 'https://business.facebook.com/latest/insights']]],
+			['id' => 'facebook', 'name' => 'Facebook Page', 'handle' => 'Genz Gadget Store UK', 'color' => '#1877F2', 'links' => [
+				['Open page', 'https://www.facebook.com/genzgadgetuk'], ['New post', 'https://business.facebook.com/latest/composer'], ['Inbox', 'https://business.facebook.com/latest/inbox'], ['Edit page', 'https://business.facebook.com/latest/settings/page'], ['Insights', 'https://business.facebook.com/latest/insights']]],
+			['id' => 'tiktok', 'name' => 'TikTok', 'handle' => '@genzgadget01', 'color' => '#111111', 'links' => [
+				['Open profile', 'https://www.tiktok.com/@genzgadget01'], ['Upload video', 'https://www.tiktok.com/tiktokstudio/upload'], ['Messages', 'https://www.tiktok.com/messages'], ['Edit profile', 'https://www.tiktok.com/@genzgadget01'], ['Analytics', 'https://www.tiktok.com/tiktokstudio/analytics']]],
+			['id' => 'pinterest', 'name' => 'Pinterest', 'handle' => 'GenZ Gadgets', 'color' => '#E60023', 'links' => [
+				['Open profile', 'https://www.pinterest.com/'], ['Create Pin', 'https://www.pinterest.com/pin-builder/'], ['Messages', 'https://www.pinterest.com/'], ['Edit profile', 'https://www.pinterest.com/settings/'], ['Analytics', 'https://analytics.pinterest.com/']]],
+			['id' => 'google', 'name' => 'Google Business', 'handle' => 'GenZ Gadgets Store', 'color' => '#34A853', 'links' => [
+				['Open profile', 'https://business.google.com/'], ['New update', 'https://business.google.com/'], ['Reviews', 'https://business.google.com/'], ['Merchant Center', 'https://merchants.google.com/'], ['Search Console', 'https://search.google.com/search-console']]],
+			['id' => 'youtube', 'name' => 'YouTube', 'handle' => '', 'color' => '#FF0000', 'links' => [
+				['Open studio', 'https://studio.youtube.com/'], ['Upload / Short', 'https://www.youtube.com/upload'], ['Comments', 'https://studio.youtube.com/'], ['Edit channel', 'https://studio.youtube.com/'], ['Analytics', 'https://studio.youtube.com/']]],
+			['id' => 'x', 'name' => 'X (Twitter)', 'handle' => '', 'color' => '#000000', 'links' => [
+				['Open profile', 'https://x.com/home'], ['New post', 'https://x.com/compose/post'], ['Messages', 'https://x.com/messages'], ['Edit profile', 'https://x.com/settings/profile'], ['Analytics', 'https://analytics.x.com/']]],
+		];
+	}
+	static function social_state() {
+		$s = get_option('genz_social', []);
+		if (!is_array($s)) $s = [];
+		$s += ['accounts' => self::social_default_accounts(), 'queue' => [], 'log' => [], 'featured' => [], 'per_day' => 3, 'auto' => true, 'last_gen' => ''];
+		return $s;
+	}
+	static function social_save($s) { update_option('genz_social', $s, false); }
+	static function social_caption($p) {
+		$name = wp_strip_all_tags($p->get_name());
+		$short = trim(preg_replace('/\s+/', ' ', wp_strip_all_tags($p->get_short_description() ?: $p->get_description())));
+		if (preg_match('/^(.{20,170}?[.!?])(\s|$)/u', $short, $m)) $short = $m[1]; else $short = mb_substr($short, 0, 160);
+		$now = (float) wc_get_price_to_display($p);
+		$reg = $p->is_type('variable') ? (float) $p->get_variation_regular_price('min', true) : (float) $p->get_regular_price();
+		$price = ($p->is_on_sale() && $reg > $now) ? 'Now £' . number_format($now, 2) . ', was £' . number_format($reg, 2) : 'Only £' . number_format($now, 2);
+		$tags = [];
+		foreach (wp_get_post_terms($p->get_id(), 'product_cat', ['fields' => 'names']) as $c) {
+			$t = strtolower(preg_replace('/[^A-Za-z0-9]/', '', $c));
+			if ($t && strlen($t) < 25 && !preg_match('/sale|deal|offer|clearance|under|off/', $t)) $tags[] = '#' . $t;
+		}
+		$tags = array_slice(array_unique(array_merge($tags, ['#giftideas', '#ukshop', '#gadgets'])), 0, 6);
+		$hooks = ['✨ Just for you', '★ Gift idea', '➜ Trending now', '✔ Clever find', '❄ Christmas pick'];
+		$hook = $hooks[$p->get_id() % count($hooks)];
+		return $hook . ': ' . $name . "\n\n" . $short . "\n\n" . $price . "\n✈ Free UK & USA delivery\n➜ Shop now: " . get_permalink($p->get_id()) . "\n\n" . implode(' ', $tags);
+	}
+	static function social_generate($n = null, $force = false) {
+		$s = self::social_state();
+		$n = $n ?: (int) $s['per_day'];
+		$pending = array_filter($s['queue'], function ($q) { return $q['status'] === 'ready'; });
+		if (!$force && count($pending) >= $n * 3) return 0;
+		$ids = wc_get_products(['status' => 'publish', 'limit' => 300, 'return' => 'ids', 'orderby' => 'date', 'order' => 'DESC', 'stock_status' => 'instock']);
+		$featured = $s['featured'];
+		$cands = array_values(array_filter($ids, function ($id) use ($featured) { return !isset($featured[$id]); }));
+		if (count($cands) < $n) { // everything featured once: start again with the oldest featured
+			asort($featured); $cands = array_merge($cands, array_keys($featured));
+		}
+		$made = 0;
+		foreach ($cands as $id) {
+			if ($made >= $n) break;
+			$p = wc_get_product($id);
+			if (!$p || !$p->get_image_id()) continue;
+			$img = wp_get_attachment_image_url($p->get_image_id(), 'large') ?: wp_get_attachment_image_url($p->get_image_id(), 'full');
+			$s['queue'][] = ['id' => wp_generate_uuid4(), 'pid' => $id, 'title' => wp_strip_all_tags($p->get_name()), 'image' => $img, 'link' => get_permalink($id), 'caption' => wp_encode_emoji(self::social_caption($p)), 'status' => 'ready', 'created' => current_time('mysql'), 'channels' => []];
+			$s['featured'][$id] = time();
+			$made++;
+		}
+		$s['queue'] = array_slice($s['queue'], -120);
+		$s['last_gen'] = current_time('mysql');
+		self::social_save($s);
+		return $made;
+	}
+	static function social_cron() { $s = self::social_state(); if (!empty($s['auto'])) self::social_generate(); }
+	static function r_social_get() {
+		$s = self::social_state();
+		if (empty($s['last_gen']) || substr($s['last_gen'], 0, 10) !== current_time('Y-m-d')) { if (!empty($s['auto'])) { self::social_generate(); $s = self::social_state(); } }
+		$s['ready'] = count(array_filter($s['queue'], function ($q) { return $q['status'] === 'ready'; }));
+		$s['featured'] = count($s['featured']);
+		$s['log'] = array_slice(array_reverse($s['log']), 0, 60);
+		$s['queue'] = array_values(array_reverse($s['queue']));
+		foreach ($s['queue'] as &$q) $q['caption'] = html_entity_decode($q['caption'], ENT_QUOTES, 'UTF-8');
+		unset($q);
+		return $s;
+	}
+	static function r_social_post(WP_REST_Request $r) {
+		$s = self::social_state();
+		$a = (string) $r->get_param('action');
+		if ($a === 'accounts') {
+			$acc = $r->get_param('accounts');
+			if (is_array($acc)) {
+				$clean = [];
+				foreach ($acc as $x) {
+					$links = [];
+					foreach ((array) ($x['links'] ?? []) as $l) { if (!empty($l[1])) $links[] = [sanitize_text_field($l[0] ?? 'Open'), esc_url_raw($l[1])]; }
+					$clean[] = ['id' => sanitize_key($x['id'] ?? wp_generate_password(6, false)), 'name' => sanitize_text_field($x['name'] ?? ''), 'handle' => sanitize_text_field($x['handle'] ?? ''), 'color' => sanitize_hex_color($x['color'] ?? '') ?: '#5B2A86', 'links' => $links];
+				}
+				$s['accounts'] = $clean;
+			}
+		} elseif ($a === 'settings') {
+			$s['per_day'] = max(1, min(10, (int) $r->get_param('per_day')));
+			$s['auto'] = (bool) $r->get_param('auto');
+		} elseif ($a === 'generate') {
+			self::social_save($s);
+			$made = self::social_generate((int) $r->get_param('n') ?: null, true);
+			return ['made' => $made] + self::r_social_get();
+		} elseif ($a === 'update' || $a === 'posted' || $a === 'skip' || $a === 'delete') {
+			$id = (string) $r->get_param('id');
+			foreach ($s['queue'] as $k => $q) {
+				if ($q['id'] !== $id) continue;
+				if ($a === 'update') $s['queue'][$k]['caption'] = wp_encode_emoji(sanitize_textarea_field((string) $r->get_param('caption')));
+				if ($a === 'posted') {
+					$ch = sanitize_key((string) $r->get_param('channel'));
+					$s['queue'][$k]['channels'][$ch] = current_time('mysql');
+					if ($r->get_param('done')) $s['queue'][$k]['status'] = 'posted';
+					$s['log'][] = ['t' => current_time('mysql'), 'ch' => $ch, 'title' => $q['title'], 'link' => $q['link']];
+					$s['log'] = array_slice($s['log'], -300);
+				}
+				if ($a === 'skip') $s['queue'][$k]['status'] = 'skipped';
+				if ($a === 'delete') unset($s['queue'][$k]);
+			}
+			$s['queue'] = array_values($s['queue']);
+		} elseif ($a === 'log') {
+			$s['log'][] = ['t' => current_time('mysql'), 'ch' => sanitize_key((string) $r->get_param('channel')), 'title' => sanitize_text_field((string) $r->get_param('title')), 'link' => esc_url_raw((string) $r->get_param('link'))];
+		}
+		self::social_save($s);
+		return self::r_social_get();
+	}
